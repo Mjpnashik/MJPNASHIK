@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>पृष्ठांकन (Endorsement) जनरेटर - मजीप्रा नाशिक</title>
+    <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background-color: #f0f4f8;
+            margin: 0;
+            padding: 15px;
+            color: #1e293b;
+        }
+        .container {
+            max-width: 850px;
+            margin: auto;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+        h2 {
+            text-align: center;
+            color: #0f4c81;
+            margin-bottom: 20px;
+            font-size: 22px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
+        input[type="text"], textarea, select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 15px;
+            box-sizing: border-box;
+            font-family: inherit;
+        }
+        /* मोबाईलसाठी खास मोठे आणि क्लिक होणारे File Upload बटण */
+        .mobile-file-btn {
+            display: block;
+            width: 100%;
+            padding: 14px;
+            background-color: #e0f2fe;
+            border: 2px dashed #0284c7;
+            border-radius: 8px;
+            text-align: center;
+            color: #0369a1;
+            font-weight: bold;
+            font-size: 15px;
+            cursor: pointer;
+            box-sizing: border-box;
+            position: relative;
+        }
+        .mobile-file-btn:active {
+            background-color: #bae6fd;
+        }
+        .hidden-file-input {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            cursor: pointer;
+        }
+        #selected-file-badge {
+            display: none;
+            margin-top: 8px;
+            padding: 8px 12px;
+            background: #dcfce7;
+            border: 1px solid #16a34a;
+            border-radius: 6px;
+            color: #15803d;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .row {
+            display: flex;
+            gap: 10px;
+        }
+        .row > div {
+            flex: 1;
+        }
+        .checkbox-group {
+            background: #f8fafc;
+            padding: 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            max-height: 260px;
+            overflow-y: auto;
+        }
+        .group-title {
+            font-weight: bold;
+            color: #0f4c81;
+            font-size: 13px;
+            margin-top: 8px;
+            margin-bottom: 4px;
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 2px;
+        }
+        .group-title:first-child {
+            margin-top: 0;
+        }
+        .checkbox-group label {
+            font-weight: normal;
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            margin-bottom: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .checkbox-group input[type="checkbox"] {
+            margin-top: 3px;
+            transform: scale(1.1);
+        }
+        .add-custom-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        .small-btn {
+            width: auto;
+            padding: 8px 14px;
+            margin-top: 0;
+            background-color: #0284c7;
+            font-size: 14px;
+            white-space: nowrap;
+        }
+        .small-btn:hover {
+            background-color: #0369a1;
+        }
+        .danger-btn {
+            background-color: #dc2626;
+        }
+        .danger-btn:hover {
+            background-color: #b91c1c;
+        }
+        .sig-box {
+            background: #f8fafc;
+            padding: 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+        }
+        .sig-preview-wrap {
+            margin-top: 10px;
+            display: none;
+            align-items: center;
+            gap: 15px;
+            background: white;
+            padding: 8px;
+            border: 1px dashed #94a3b8;
+            border-radius: 6px;
+        }
+        #sig-preview-img {
+            max-height: 60px;
+            max-width: 180px;
+            object-fit: contain;
+        }
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        button.main-btn {
+            width: 100%;
+            padding: 14px;
+            background-color: #0f4c81;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        button.main-btn:hover {
+            background-color: #09355c;
+        }
+        button.preview-btn {
+            background-color: #4f46e5;
+        }
+        button.preview-btn:hover {
+            background-color: #4338ca;
+        }
+        #status-msg, #extract-msg {
+            text-align: center;
+            font-weight: bold;
+            margin-top: 8px;
+            font-size: 14px;
+        }
+        #manual-download-box {
+            display: none;
+            text-align: center;
+            margin-top: 15px;
+            padding: 15px;
+            background: #dcfce7;
+            border: 2px solid #16a34a;
+            border-radius: 8px;
+        }
+        .action-btn {
+            display: inline-block;
+            padding: 12px 20px;
+            background: #16a34a;
+            color: white;
+            text-decoration: none;
+            font-weight: bold;
+            border-radius: 6px;
+            margin: 5px;
+            font-size: 15px;
+            cursor: pointer;
+            border: none;
+            width: auto;
+        }
+        #screen-preview-section {
+            display: none;
+            margin-top: 20px;
+            padding: 15px;
+            background: #e2e8f0;
+            border-radius: 8px;
+            border: 2px solid #64748b;
+        }
+        .preview-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            font-weight: bold;
+            color: #0f172a;
+        }
+        #pdf-preview-container {
+            max-height: 600px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+            padding: 10px;
+            background: #94a3b8;
+            border-radius: 6px;
+        }
+        .preview-page-wrapper {
+            background: white;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            padding: 4px;
+            max-width: 100%;
+        }
+        .preview-page-wrapper canvas {
+            max-width: 100%;
+            height: auto;
+            display: block;
+        }
+        #endorsement-render-box {
+            width: 750px;
+            padding: 25px 30px;
+            background: white;
+            color: black;
+            font-family: 'DVOT-SurekhMR', 'DVOTSurekhMR', 'DVOT-Surekh', 'Noto Sans Devanagari', 'Mangal', sans-serif;
+            font-size: 12pt;
+            line-height: 1.45;
+            position: fixed;
+            left: -9999px;
+            top: 0;
+        }
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-top: 1.5px solid #000;
+            padding-top: 12px;
+            margin-bottom: 14px;
+        }
+        .header-left {
+            font-weight: bold;
+            flex: 1;
+            text-align: left;
+            padding-right: 15px;
+        }
+        .header-right {
+            width: fit-content;
+            max-width: 62%;
+            margin-left: auto;
+            text-align: left;
+        }
+        .subject-box {
+            font-weight: bold;
+            margin-bottom: 12px;
+            padding-bottom: 6px;
+        }
+        .sign-section {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 30px;
+            align-items: flex-end;
+        }
+        .sign-right {
+            text-align: center;
+            font-weight: bold;
+            min-width: 240px;
+        }
+        #render-sig-img {
+            max-height: 55px;
+            max-width: 170px;
+            display: block;
+            margin: 0 auto 4px auto;
+            mix-blend-mode: multiply;
+        }
+        #page-num-render-box {
+            position: fixed;
+            left: -9999px;
+            top: 0;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 2px 8px;
+            font-family: 'DVOT-SurekhMR', 'DVOTSurekhMR', 'DVOT-Surekh', 'Noto Sans Devanagari', 'Mangal', sans-serif;
+            font-size: 10pt;
+            font-weight: bold;
+            color: #0f172a;
+        }
+        @media (max-width: 600px) {
+            .row, .btn-group, .add-custom-row { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>म.जी.प्रा. पृष्ठांकन (Endorsement) सॉफ्टवेअर</h2>
+
+    <div class="form-group">
+        <label>१. वरिष्ठ कार्यालयाची PDF फाईल निवडा:</label>
+        <!-- मोबाईल फ्रेंडली कस्टम फाईल निवड बटण (accept="*/*" ठेवले आहे जेणेकरून Android/iOS फाईल मॅनेजर ब्लॉक करणार नाही) -->
+        <label class="mobile-file-btn" for="pdf-upload">
+            📂 येथे क्लिक करून PDF फाईल निवडा (Browse PDF)
+            <input type="file" id="pdf-upload" class="hidden-file-input" accept=".pdf,application/pdf,*/*" onchange="handlePdfSelection()">
+        </label>
+        <div id="selected-file-badge"></div>
+        <div id="extract-msg"></div>
+    </div>
+
+    <div class="form-group">
+        <label>२. विषय (ऐच्छिक / Optional — रिकामा ठेवल्यास पत्रावर विषय छापला जाणार नाही):</label>
+        <textarea id="subject-text" rows="2" placeholder="पत्रातील विषय आपोआप येथे येईल (गरज नसल्यास रिकामा ठेवा किंवा पुसून टाका)..."></textarea>
+    </div>
+
+    <div class="row">
+        <div class="form-group">
+            <label>३. तात्काळता (शेरा):</label>
+            <input type="text" id="urgency" value="मह्त्वाचे / अतितात्काळ">
+        </div>
+        <div class="form-group">
+            <label>४. दिनांक:</label>
+            <input type="text" id="date-input">
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label>५. जावक क्रमांक:</label>
+        <input type="text" id="outward-no" value="जा. क्र. मुअ/नाशिक/तांशा-3/____/2026">
+    </div>
+
+    <div class="form-group">
+        <label>६. प्रत कोणास पाठवायची? (खालील यादीतून निवडा):</label>
+        <div class="checkbox-group" id="office-checkbox-list">
+            <div class="group-title">एकत्रित मंडळ व विभाग</div>
+            <label><input type="checkbox" class="office-chk" value="प्रत:- अधिक्षक अभियंता, म.जी.प्रा. मंडळ नाशिक/अहिल्यानगर/जळगाव यांना माहीती व पुढील कार्यवाही करीता" checked onchange="updateCopies()"> अधिक्षक अभियंता, म.जी.प्रा. मंडळ नाशिक/अहिल्यानगर/जळगाव</label>
+            <label><input type="checkbox" class="office-chk" value="प्रत:- कार्यकारी अभियंता, मजीप्रा विभाग नाशिक/ज.व्य. नाशिक/अहिल्यानगर/संगमनेर/जळगाव यांना माहीती व पुढील कार्यवाही करीता" checked onchange="updateCopies()"> कार्यकारी अभियंता, मजीप्रा विभाग नाशिक/ज.व्य. नाशिक/अहिल्यानगर/संगमनेर/जळगाव</label>
+
+            <div class="group-title">स्वतंत्र मंडळ कार्यालये (SE)</div>
+            <label><input type="checkbox" class="office-chk" value="प्रत:- अधिक्षक अभियंता, म.जी.प्रा. मंडळ, नाशिक यांना माहीती व पुढील कार्यवाही करीता" onchange="updateCopies()"> अधिक्षक अभियंता, म.जी.प्रा. मंडळ, नाशिक</label>
+            <label><input type="checkbox" class="office-chk" value="प्रत:- अधिक्षक अभियंता, म.जी.प्रा. मंडळ, अहिल्यानगर यांना माहीती व पुढील कार्यवाही करीता" onchange="updateCopies()"> अधिक्षक अभियंता, म.जी.प्रा. मंडळ, अहिल्यानगर</label>
+            <label><input type="checkbox" class="office-chk" value="प्रत:- अधिक्षक अभियंता, म.जी.प्रा. मंडळ, जळगाव यांना माहीती व पुढील कार्यवाही करीता" onchange="updateCopies()"> अधिक्षक अभियंता, म.जी.प्रा. मंडळ, जळगाव</label>
+
+            <div class="group-title">स्वतंत्र कार्यकारी अभियंता कार्यालये (EE)</div>
+            <label><input type="checkbox" class="office-chk" value="प्रत:- कार्यकारी अभियंता, म.जी.प्रा. विभाग, नाशिक यांना माहीती व पुढील कार्यवाही करीता" onchange="updateCopies()"> कार्यकारी अभियंता, म.जी.प्रा. विभाग, नाशिक</label>
+            <label><input type="checkbox" class="office-chk" value="प्रत:- कार्यकारी अभियंता, म.जी.प्रा. जलव्यवस्थापन विभाग, नाशिक यांना माहीती व पुढील कार्यवाही करीता" onchange="updateCopies()"> कार्यकारी अभियंता, म.जी.प्रा. जलव्यवस्थापन विभाग, नाशिक</label>
+            <label><input type="checkbox" class="office-chk" value="प्रत:- कार्यकारी अभियंता, म.जी.प्रा. विभाग, अहिल्यानगर यांना माहीती व पुढील कार्यवाही करीता" onchange="updateCopies()"> कार्यकारी अभियंता, म.जी.प्रा. विभाग, अहिल्यानगर</label>
+            <label><input type="checkbox" class="office-chk" value="प्रत:- कार्यकारी अभियंता, म.जी.प्रा. विभाग, संगमनेर यांना माहीती व पुढील कार्यवाही करीता" onchange="updateCopies()"> कार्यकारी अभियंता, म.जी.प्रा. विभाग, संगमनेर</label>
+            <label><input type="checkbox" class="office-chk" value="प्रत:- कार्यकारी अभियंता, म.जी.प्रा. विभाग, जळगाव यांना माहीती व पुढील कार्यवाही करीता" onchange="updateCopies()"> कार्यकारी अभियंता, म.जी.प्रा. विभाग, जळगाव</label>
+            <label><input type="checkbox" class="office-chk" value="प्रत:- कार्यकारी अभियंता, म.जी.प्रा. विभाग, धुळे / नंदुरबार यांना माहीती व पुढील कार्यवाही करीता" onchange="updateCopies()"> कार्यकारी अभियंता, म.जी.प्रा. विभाग, धुळे / नंदुरबार</label>
+            <label><input type="checkbox" class="office-chk" value="प्रत:- कार्यकारी अभियंता, म.जी.प्रा. यांत्रिकी विभाग, नाशिक यांना माहीती व पुढील कार्यवाही करीता" onchange="updateCopies()"> कार्यकारी अभियंता, म.जी.प्रा. यांत्रिकी विभाग, नाशिक</label>
+
+            <div class="group-title">इतर / प्रादेशिक शाखा</div>
+            <label><input type="checkbox" class="office-chk" value="प्रत:- वरिष्ठ भूवैज्ञानिक, भूजल सर्वेक्षण आणि विकास यंत्रणा, नाशिक यांना माहीती व पुढील कार्यवाही करीता" onchange="updateCopies()"> वरिष्ठ भूवैज्ञानिक, भूजल सर्वेक्षण (GSDA), नाशिक</label>
+            <label><input type="checkbox" class="office-chk" value="प्रत:- उप अभियंता (तांशा-१ / तांशा-२ / तांशा-३), म.जी.प्रा. प्रादेशिक विभाग, नाशिक यांना माहीती व पुढील कार्यवाही करीता" onchange="updateCopies()"> उप अभियंता (तांशा-१ / २ / ३), प्रादेशिक विभाग, नाशिक</label>
+            <label><input type="checkbox" class="office-chk" value="प्रत:- लेखाधिकारी / सहायक लेखाधिकारी, म.जी.प्रा. प्रादेशिक विभाग, नाशिक यांना माहीतीस्तव" onchange="updateCopies()"> लेखाधिकारी / सहायक लेखाधिकारी, प्रादेशिक विभाग, नाशिक</label>
+        </div>
+
+        <div class="add-custom-row">
+            <input type="text" id="new-office-input" placeholder="नवीन कार्यालय / अधिकारी नाव कायमस्वरूपी यादीत जोडण्यासाठी येथे लिहा...">
+            <button type="button" class="main-btn small-btn" onclick="addNewOffice()">+ यादीत जोडा</button>
+        </div>
+
+        <textarea id="copies-text" rows="4" style="margin-top:8px;">माहिती व पुढील कार्यवाही करीता,
+प्रत:- अधिक्षक अभियंता, म.जी.प्रा. मंडळ नाशिक/अहिल्यानगर/जळगाव यांना माहीती व पुढील कार्यवाही करीता
+प्रत:- कार्यकारी अभियंता, मजीप्रा विभाग नाशिक/ज.व्य. नाशिक/अहिल्यानगर/संगमनेर / जळगाव यांना माहीती व पुढील कार्यवाही करीता</textarea>
+    </div>
+
+    <div class="form-group">
+        <label>७. आदेश / शेरा मजकूर:</label>
+        <textarea id="body-text" rows="3">उपरोक्त प्रमाणे आपले स्तरावरुन कार्यवाही करुन मुद्दे पुर्तता करुन मुद्दे पुर्तता अहवालासह प्रस्ताव तात्काळ या कार्यालयास सादर करण्यात यावा.</textarea>
+    </div>
+
+    <div class="row">
+        <div class="form-group">
+            <label>८. मान्यता शेरा:</label>
+            <select id="approval-select" onchange="syncApprovalText()" style="margin-bottom:6px;">
+                <option value="(मा. मुख्य अभियंता यांचे मान्यतेने)" selected>(मा. मुख्य अभियंता यांचे मान्यतेने)</option>
+                <option value="(मा. मुख्य अभियंता यांचे आदेशानुसार)">(मा. मुख्य अभियंता यांचे आदेशानुसार)</option>
+                <option value="(मा. अधिक्षक अभियंता यांचे मान्यतेने)">(मा. अधिक्षक अभियंता यांचे मान्यतेने)</option>
+                <option value="">काहीही नाही (रिकामे ठेवा)</option>
+            </select>
+            <input type="text" id="approval-text" value="(मा. मुख्य अभियंता यांचे मान्यतेने)">
+        </div>
+        <div class="form-group">
+            <label>९. स्वाक्षरी करणारे अधिकारी (यादीतून निवडा किंवा बदला):</label>
+            <select id="officer-select" onchange="syncOfficerText()" style="margin-bottom:6px;">
+                <option value="उप अभियंता, मजीप्रा प्रादेशिक विभाग नाशिक" selected>उप अभियंता, मजीप्रा प्रादेशिक विभाग नाशिक</option>
+                <option value="कार्यकारी अभियंता (मुख्यालय), मजीप्रा प्रादेशिक विभाग नाशिक">कार्यकारी अभियंता (मुख्यालय), मजीप्रा प्रादेशिक विभाग नाशिक</option>
+                <option value="मुख्य अभियंता, मजीप्रा प्रादेशिक विभाग नाशिक">मुख्य अभियंता, मजीप्रा प्रादेशिक विभाग नाशिक</option>
+                <option value="सहायक अभियंता श्रेणी-१, मजीप्रा प्रादेशिक विभाग नाशिक">सहायक अभियंता श्रेणी-१, मजीप्रा प्रादेशिक विभाग नाशिक</option>
+                <option value="कनिष्ठ अभियंता, मजीप्रा प्रादेशिक विभाग नाशिक">कनिष्ठ अभियंता, मजीप्रा प्रादेशिक विभाग नाशिक</option>
+                <option value="प्रशासकीय अधिकारी, मजीप्रा प्रादेशिक विभाग नाशिक">प्रशासकीय अधिकारी, मजीप्रा प्रादेशिक विभाग नाशिक</option>
+            </select>
+            <input type="text" id="sign-officer" value="उप अभियंता, मजीप्रा प्रादेशिक विभाग नाशिक">
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label>१०. स्वाक्षरीची इमेज (Signature Image) जोडा (ऐच्छिक):</label>
+        <div class="sig-box">
+            <label class="mobile-file-btn" for="sig-upload" style="padding:10px; font-size:14px;">
+                ✍️ स्वाक्षरीची इमेज निवडा (Choose Signature Image)
+                <input type="file" id="sig-upload" class="hidden-file-input" accept="image/*" onchange="handleSignatureUpload()">
+            </label>
+            <div style="font-size:12px; color:#475569; margin-top:5px;">टीप: पांढऱ्या कागदावर केलेली सही किंवा Transparent PNG इमेज निवडा. सही तुमच्या डिव्हाइसवर कायमस्वरूपी सेव्ह राहील.</div>
+            <div class="sig-preview-wrap" id="sig-preview-wrap">
+                <img id="sig-preview-img" src="" alt="Signature Preview">
+                <div>
+                    <label style="font-weight:normal; margin-bottom:6px; cursor:pointer;">
+                        <input type="checkbox" id="use-sig-chk" checked> पत्रावर ही स्वाक्षरी जोडा
+                    </label>
+                    <button type="button" class="main-btn small-btn danger-btn" onclick="removeSignature()">स्वाक्षरी काढा</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label>११. पान क्रमांक (Page Number) भाषा व फॉरमॅट:</label>
+        <select id="page-num-format">
+            <option value="marathi-of" selected>मराठीत — पान क्र. १ / ३ (तळाशी उजव्या कोपऱ्यात)</option>
+            <option value="marathi-only">मराठीत — पान १ (फक्त पान क्रमांक)</option>
+            <option value="english-of">इंग्रजीत — Page 1 of 3</option>
+            <option value="none">पान क्रमांक नको</option>
+        </select>
+    </div>
+
+    <div class="btn-group">
+        <button type="button" class="main-btn preview-btn" onclick="processPDF(true)">👁️ प्रिव्ह्यू पहा (Preview)</button>
+        <button type="button" class="main-btn" onclick="processPDF(false)">📥 PDF तयार व डाउनलोड करा</button>
+    </div>
+    <div id="status-msg"></div>
+
+    <div id="manual-download-box">
+        <div style="font-weight:bold; color:#15803d; margin-bottom:8px;">तुमची नवीन PDF फाईल तयार आहे!</div>
+        <a id="manual-download-link" class="action-btn" href="#">फाईल डाउनलोड करा</a>
+        <button id="share-btn" class="action-btn" style="background:#0284c7; display:none;" onclick="sharePDF()">WhatsApp / Share करा</button>
+    </div>
+
+    <div id="screen-preview-section">
+        <div class="preview-header">
+            <span id="preview-title-text">पत्राचा प्रिव्ह्यू (Preview)</span>
+            <button type="button" class="main-btn small-btn danger-btn" onclick="closePreview()">✕ बंद करा</button>
+        </div>
+        <div id="pdf-preview-container"></div>
+    </div>
+</div>
+
+<div id="endorsement-render-box">
+    <div id="render-subject" class="subject-box" style="display:none;"></div>
+    <div class="header-top">
+        <div class="header-left" id="render-urgency"></div>
+        <div class="header-right">
+            <div><strong>महाराष्ट्र जीवन प्राधिकरण, प्रादेशिक विभाग, नाशिक</strong></div>
+            <div id="render-outward"></div>
+            <div id="render-date"></div>
+        </div>
+    </div>
+    <div id="render-copies" style="white-space: pre-line; margin-bottom: 12px;"></div>
+    <div id="render-body" style="text-align: justify; margin-bottom: 10px;"></div>
+    <div class="sign-section">
+        <div id="render-approval"></div>
+        <div class="sign-right">
+            <img id="render-sig-img" src="" style="display:none;">
+            <div id="render-officer"></div>
+        </div>
+    </div>
+</div>
+
+<div id="page-num-render-box"></div>
+
+<script>
+    if (typeof pdfjsLib !== 'undefined') {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    let selectedPdfFile = null;
+    let generatedPdfBlob = null;
+    let generatedFileName = "Endorsed_Letter.pdf";
+    let savedSignatureDataUrl = "";
+
+    const today = new Date();
+    const dd = String(today.getDate()).padStart(2, '0');
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const yyyy = today.getFullYear();
+    document.getElementById('date-input').value = dd + '.' + mm + '.' + yyyy;
+
+    window.onload = function() {
+        const savedOffices = JSON.parse(localStorage.getItem('mjp_custom_offices') || '[]');
+        savedOffices.forEach(officeName => {
+            appendOfficeCheckbox(officeName, false);
+        });
+
+        const storedSig = localStorage.getItem('mjp_saved_signature');
+        if (storedSig) {
+            savedSignatureDataUrl = storedSig;
+            showSignaturePreview(storedSig);
+        }
+    };
+
+    function toMarathiDigits(num) {
+        const marathiDigits = ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'];
+        return String(num).replace(/\d/g, d => marathiDigits[d]);
+    }
+
+    function handleSignatureUpload() {
+        const input = document.getElementById('sig-upload');
+        if (!input.files || !input.files[0]) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            savedSignatureDataUrl = e.target.result;
+            try {
+                localStorage.setItem('mjp_saved_signature', savedSignatureDataUrl);
+            } catch (err) {
+                console.log("Signature too large for localStorage, will use for current session.");
+            }
+            showSignaturePreview(savedSignatureDataUrl);
+            document.getElementById('use-sig-chk').checked = true;
+        };
+        reader.readAsDataURL(input.files[0]);
+    }
+
+    function showSignaturePreview(dataUrl) {
+        document.getElementById('sig-preview-img').src = dataUrl;
+        document.getElementById('sig-preview-wrap').style.display = 'flex';
+    }
+
+    function removeSignature() {
+        savedSignatureDataUrl = "";
+        localStorage.removeItem('mjp_saved_signature');
+        document.getElementById('sig-upload').value = "";
+        document.getElementById('sig-preview-wrap').style.display = 'none';
+    }
+
+    function addNewOffice() {
+        const input = document.getElementById('new-office-input');
+        const val = input.value.trim();
+        if (!val) {
+            alert("कृपया आधी नवीन कार्यालयाचे किंवा अधिकाऱ्याचे नाव टाका!");
+            return;
+        }
+        appendOfficeCheckbox(val, true);
+        
+        const savedOffices = JSON.parse(localStorage.getItem('mjp_custom_offices') || '[]');
+        if (!savedOffices.includes(val)) {
+            savedOffices.push(val);
+            localStorage.setItem('mjp_custom_offices', JSON.stringify(savedOffices));
+        }
+        input.value = "";
+        updateCopies();
+    }
+
+    function appendOfficeCheckbox(officeName, isChecked) {
+        const listDiv = document.getElementById('office-checkbox-list');
+        const label = document.createElement('label');
+        const fullLine = officeName.startsWith("प्रत:-") ? officeName : ("प्रत:- " + officeName + " यांना माहीती व पुढील कार्यवाही करीता");
+        label.innerHTML = `<input type="checkbox" class="office-chk" value="${fullLine}" ${isChecked ? 'checked' : ''} onchange="updateCopies()"> ${officeName}`;
+        listDiv.appendChild(label);
+    }
+
+    function updateCopies() {
+        const checkboxes = document.querySelectorAll('.office-chk:checked');
+        let lines = ["माहिती व पुढील कार्यवाही करीता,"];
+        checkboxes.forEach(chk => {
+            lines.push(chk.value);
+        });
+        document.getElementById('copies-text').value = lines.join("\n");
+    }
+
+    function syncApprovalText() {
+        document.getElementById('approval-text').value = document.getElementById('approval-select').value;
+    }
+
+    function syncOfficerText() {
+        document.getElementById('sign-officer').value = document.getElementById('officer-select').value;
+    }
+
+    function closePreview() {
+        document.getElementById('screen-preview-section').style.display = 'none';
+    }
+
+    async function handlePdfSelection() {
+        const fileInput = document.getElementById('pdf-upload');
+        const badge = document.getElementById('selected-file-badge');
+        const extractMsg = document.getElementById('extract-msg');
+        const subjectBox = document.getElementById('subject-text');
+
+        if (!fileInput.files || fileInput.files.length === 0) return;
+
+        const file = fileInput.files[0];
+        if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
+            alert("कृपया फक्त PDF फाईल निवडा!");
+            fileInput.value = "";
+            return;
+        }
+
+        selectedPdfFile = file;
+        badge.style.display = 'block';
+        badge.innerText = "📄 निवडलेली फाईल: " + file.name;
+
+        extractMsg.style.color = "#0284c7";
+        extractMsg.innerText = "फाईल तपासत आहे आणि 'विषय' शोधत आहे...";
+        subjectBox.value = "";
+
+        try {
+            if (typeof pdfjsLib === 'undefined') {
+                extractMsg.innerText = "";
+                return;
+            }
+
+            const arrayBuffer = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            const totalPgs = pdf.numPages;
+            const page = await pdf.getPage(1);
+            const textContent = await page.getTextContent();
+
+            let fullText = textContent.items.map(item => item.str).join(' ');
+            fullText = fullText.replace(/\s+/g, ' ').trim();
+
+            const match = fullText.match(/(?:विषय|विषय\s*[:\-–]|Subject|Sub\s*[:\-–])\s*(.*?)(?=संदर्भ|संदर्भ\s*[:\-–]|Ref|महोदय|महोदया|उपरोक्त|शासन|$)/i);
+
+            if (match && match[1] && match[1].trim().length > 3) {
+                let extracted = match[1].trim();
+                extracted = extracted.replace(/^[:\-–\.\s]+/, '').trim();
+                subjectBox.value = extracted;
+                extractMsg.style.color = "#15803d";
+                extractMsg.innerText = `✔ मूळ फाईलमध्ये एकूण ${toMarathiDigits(totalPgs)} (${totalPgs}) पाने आहेत. पत्रातील विषय आपोआप घेतला गेला आहे!`;
+            } else {
+                extractMsg.style.color = "#475569";
+                extractMsg.innerText = `✔ मूळ फाईलमध्ये एकूण ${toMarathiDigits(totalPgs)} (${totalPgs}) पाने आहेत. (विषय ऐच्छिक आहे).`;
+            }
+        } catch (err) {
+            console.error(err);
+            extractMsg.innerText = "";
+        }
+    }
+
+    async function renderPreviewOnScreen(pdfBytes) {
+        const previewSection = document.getElementById('screen-preview-section');
+        const container = document.getElementById('pdf-preview-container');
+        container.innerHTML = "";
+        previewSection.style.display = 'block';
+
+        if (typeof pdfjsLib === 'undefined') {
+            container.innerHTML = "<p style='color:red;'>प्रिव्ह्यू दाखवण्यासाठी इंटरनेट कनेक्शन आवश्यक आहे.</p>";
+            return;
+        }
+
+        const loadingTask = pdfjsLib.getDocument({ data: pdfBytes });
+        const pdf = await loadingTask.promise;
+        const total = pdf.numPages;
+
+        document.getElementById('preview-title-text').innerText = `पत्राचा प्रिव्ह्यू — एकूण ${toMarathiDigits(total)} (${total}) पाने`;
+
+        for (let pageNum = 1; pageNum <= total; pageNum++) {
+            const page = await pdf.getPage(pageNum);
+            const viewport = page.getViewport({ scale: 1.35 });
+
+            const wrapper = document.createElement('div');
+            wrapper.className = 'preview-page-wrapper';
+
+            const canvas = document.createElement('canvas');
+            const context = canvas.getContext('2d');
+            canvas.height = viewport.height;
+            canvas.width = viewport.width;
+
+            wrapper.appendChild(canvas);
+            container.appendChild(wrapper);
+
+            await page.render({ canvasContext: context, viewport: viewport }).promise;
+        }
+
+        previewSection.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    async function processPDF(isPreviewOnly) {
+        const statusMsg = document.getElementById('status-msg');
+        const manualBox = document.getElementById('manual-download-box');
+        if (!isPreviewOnly) manualBox.style.display = 'none';
+
+        try {
+            if (typeof window.PDFLib === 'undefined' || typeof window.html2canvas === 'undefined') {
+                alert("इंटरनेट कनेक्शन चालू असल्याची खात्री करा आणि पेज पुन्हा रिफ्रेश (Refresh) करा.");
+                return;
+            }
+
+            if (!selectedPdfFile) {
+                alert("कृपया आधी वरिष्ठ कार्यालयाची PDF फाईल निवडा!");
+                return;
+            }
+
+            statusMsg.style.color = "#d97706";
+            statusMsg.innerText = isPreviewOnly ? "प्रिव्ह्यू तयार होत आहे, कृपया थांबा..." : "कृपया २-३ सेकंद थांबा... नवीन पानावर पृष्ठांकन तयार होत आहे...";
+
+            const subjectVal = document.getElementById('subject-text').value.trim();
+            const renderSub = document.getElementById('render-subject');
+            if (subjectVal !== "") {
+                renderSub.style.display = 'block';
+                renderSub.innerText = "विषय :- " + subjectVal;
+            } else {
+                renderSub.style.display = 'none';
+            }
+
+            document.getElementById('render-urgency').innerText = document.getElementById('urgency').value;
+            document.getElementById('render-outward').innerText = document.getElementById('outward-no').value;
+            document.getElementById('render-date').innerText = "दि. " + document.getElementById('date-input').value;
+            document.getElementById('render-copies').innerText = document.getElementById('copies-text').value;
+            document.getElementById('render-body').innerText = document.getElementById('body-text').value;
+            document.getElementById('render-approval').innerText = document.getElementById('approval-text').value;
+            document.getElementById('render-officer').innerHTML = document.getElementById('sign-officer').value.replace(',', '<br>');
+
+            const renderSigImg = document.getElementById('render-sig-img');
+            const useSig = document.getElementById('use-sig-chk').checked;
+            if (savedSignatureDataUrl && useSig) {
+                renderSigImg.src = savedSignatureDataUrl;
+                renderSigImg.style.display = 'block';
+            } else {
+                renderSigImg.style.display = 'none';
+            }
+
+            const renderBox = document.getElementById('endorsement-render-box');
+            const canvas = await html2canvas(renderBox, { scale: 2, backgroundColor: '#ffffff' });
+            const imgData = canvas.toDataURL('image/png');
+
+            const arrayBuffer = await selectedPdfFile.arrayBuffer();
+            const pdfDoc = await window.PDFLib.PDFDocument.load(arrayBuffer);
+            const pngImage = await pdfDoc.embedPng(imgData);
+
+            const targetPage = pdfDoc.addPage([595.28, 841.89]);
+            const { width, height } = targetPage.getSize();
+            const imgWidth = width - 60;
+            const imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+            const yPos = height - imgHeight - 45;
+
+            targetPage.drawImage(pngImage, {
+                x: 30,
+                y: yPos,
+                width: imgWidth,
+                height: imgHeight,
+            });
+
+            const pageNumFormat = document.getElementById('page-num-format').value;
+            if (pageNumFormat !== 'none') {
+                const finalPages = pdfDoc.getPages();
+                const totalPages = finalPages.length;
+                const pageNumBox = document.getElementById('page-num-render-box');
+
+                for (let i = 0; i < totalPages; i++) {
+                    const p = finalPages[i];
+                    const pSize = p.getSize();
+                    const cur = i + 1;
+                    let labelText = "";
+
+                    if (pageNumFormat === 'marathi-of') {
+                        labelText = `पान क्र. ${toMarathiDigits(cur)} / ${toMarathiDigits(totalPages)}`;
+                    } else if (pageNumFormat === 'marathi-only') {
+                        labelText = `पान ${toMarathiDigits(cur)}`;
+                    } else {
+                        labelText = `Page ${cur} of ${totalPages}`;
+                    }
+
+                    pageNumBox.innerText = labelText;
+                    const pCanvas = await html2canvas(pageNumBox, { scale: 2, backgroundColor: '#ffffff' });
+                    const pImgData = pCanvas.toDataURL('image/png');
+                    const pPng = await pdfDoc.embedPng(pImgData);
+
+                    const pW = pCanvas.width / 2.2;
+                    const pH = pCanvas.height / 2.2;
+
+                    p.drawImage(pPng, {
+                        x: pSize.width - pW - 22,
+                        y: 12,
+                        width: pW,
+                        height: pH,
+                    });
+                }
+            }
+
+            const pdfBytes = await pdfDoc.save();
+            generatedPdfBlob = new Blob([pdfBytes], { type: 'application/pdf' });
+            generatedFileName = "Endorsed_" + selectedPdfFile.name;
+
+            await renderPreviewOnScreen(pdfBytes.slice(0));
+
+            if (isPreviewOnly) {
+                statusMsg.style.color = "#4f46e5";
+                statusMsg.innerText = "प्रिव्ह्यू खाली दाखवला आहे! सर्व बरोबर असल्यास निळे डाउनलोड बटण दाबा.";
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const dataUrl = e.target.result;
+                const manualLink = document.getElementById('manual-download-link');
+                manualLink.href = dataUrl;
+                manualLink.download = generatedFileName;
+                
+                const tempLink = document.createElement('a');
+                tempLink.href = dataUrl;
+                tempLink.download = generatedFileName;
+                document.body.appendChild(tempLink);
+                tempLink.click();
+                document.body.removeChild(tempLink);
+            };
+            reader.readAsDataURL(generatedPdfBlob);
+
+            if (navigator.share) {
+                document.getElementById('share-btn').style.display = 'inline-block';
+            }
+
+            manualBox.style.display = 'block';
+            statusMsg.style.color = "green";
+            statusMsg.innerText = "प्रक्रिया पूर्ण झाली! खाली प्रिव्ह्यू पाहून फाईल सेव्ह किंवा शेअर करा.";
+
+        } catch (error) {
+            console.error(error);
+            statusMsg.style.color = "red";
+            statusMsg.innerText = "त्रुटी आली आहे: " + error.message;
+        }
+    }
+
+    async function sharePDF() {
+        if (!generatedPdfBlob) return;
+        const file = new File([generatedPdfBlob], generatedFileName, { type: 'application/pdf' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            try {
+                await navigator.share({
+                    files: [file],
+                    title: generatedFileName,
+                });
+            } catch (err) {
+                console.log("Share cancelled", err);
+            }
+        } else {
+            alert("तुमच्या डिव्हाइसवर डायरेक्ट शेअरिंग उपलब्ध नाही, कृपया हिरव्या बटणावरून डाउनलोड करा.");
+        }
+    }
+</script>
+</body>
+</html>
