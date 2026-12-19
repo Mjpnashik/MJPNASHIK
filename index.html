@@ -47,7 +47,6 @@
             box-sizing: border-box;
             font-family: inherit;
         }
-        /* मोबाईलसाठी खास मोठे आणि क्लिक होणारे File Upload बटण */
         .mobile-file-btn {
             display: block;
             width: 100%;
@@ -339,10 +338,10 @@
 
     <div class="form-group">
         <label>१. वरिष्ठ कार्यालयाची PDF फाईल निवडा:</label>
-        <!-- मोबाईल फ्रेंडली कस्टम फाईल निवड बटण (accept="*/*" ठेवले आहे जेणेकरून Android/iOS फाईल मॅनेजर ब्लॉक करणार नाही) -->
+        <!-- केवळ application/pdf ठेवले आहे जेणेकरून Android वर Gallery ऐवजी थेट Document/PDF Picker उघडेल -->
         <label class="mobile-file-btn" for="pdf-upload">
-            📂 येथे क्लिक करून PDF फाईल निवडा (Browse PDF)
-            <input type="file" id="pdf-upload" class="hidden-file-input" accept=".pdf,application/pdf,*/*" onchange="handlePdfSelection()">
+            📂 येथे क्लिक करून PDF फाईल निवडा (Select PDF)
+            <input type="file" id="pdf-upload" class="hidden-file-input" accept="application/pdf" onchange="handlePdfSelection()">
         </label>
         <div id="selected-file-badge"></div>
         <div id="extract-msg"></div>
