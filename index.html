@@ -7,6 +7,7 @@
     <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
     <style>
         body {
             font-family: 'Segoe UI', Arial, sans-serif;
@@ -85,6 +86,20 @@
             font-weight: bold;
             font-size: 14px;
         }
+        .ocr-progress-wrap {
+            display: none;
+            margin-top: 8px;
+            background: #e2e8f0;
+            border-radius: 6px;
+            overflow: hidden;
+            height: 10px;
+        }
+        .ocr-progress-bar {
+            height: 100%;
+            width: 0%;
+            background: #0284c7;
+            transition: width 0.2s;
+        }
         .row {
             display: flex;
             gap: 10px;
@@ -97,7 +112,7 @@
             padding: 12px;
             border: 1px solid #cbd5e1;
             border-radius: 6px;
-            max-height: 260px;
+            max-height: 280px;
             overflow-y: auto;
         }
         .group-title {
@@ -112,18 +127,63 @@
         .group-title:first-child {
             margin-top: 0;
         }
-        .checkbox-group label {
+        .office-item-row {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 6px;
+            padding: 3px 4px;
+            border-radius: 4px;
+        }
+        .office-item-row:hover {
+            background-color: #eef2f6;
+        }
+        .office-item-row label {
             font-weight: normal;
             display: flex;
             align-items: flex-start;
             gap: 8px;
-            margin-bottom: 6px;
+            margin-bottom: 0;
             cursor: pointer;
             font-size: 14px;
+            flex: 1;
         }
-        .checkbox-group input[type="checkbox"] {
+        .office-item-row input[type="checkbox"] {
             margin-top: 3px;
             transform: scale(1.1);
+        }
+        .remove-office-btn {
+            background-color: #fee2e2;
+            color: #dc2626;
+            border: 1px solid #fca5a5;
+            border-radius: 4px;
+            padding: 2px 7px;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            line-height: 1.3;
+            flex-shrink: 0;
+        }
+        .remove-office-btn:hover {
+            background-color: #dc2626;
+            color: white;
+        }
+        .list-header-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+        .reset-list-btn {
+            background: none;
+            border: none;
+            color: #0284c7;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            text-decoration: underline;
+            padding: 0;
         }
         .add-custom-row {
             display: flex;
@@ -146,6 +206,16 @@
         }
         .danger-btn:hover {
             background-color: #b91c1c;
+        }
+        .auto-badge {
+            display: inline-block;
+            background: #e0f2fe;
+            color: #0369a1;
+            font-size: 11px;
+            font-weight: bold;
+            padding: 2px 7px;
+            border-radius: 4px;
+            margin-left: 6px;
         }
         .sig-box {
             background: #f8fafc;
@@ -337,24 +407,26 @@
     <h2>म.जी.प्रा. पृष्ठांकन (Endorsement) सॉफ्टवेअर</h2>
 
     <div class="form-group">
-        <label>१. वरिष्ठ कार्यालयाची PDF फाईल निवडा:</label>
-        <!-- केवळ application/pdf ठेवले आहे जेणेकरून Android वर Gallery ऐवजी थेट Document/PDF Picker उघडेल -->
+        <label>१. वरिष्ठ कार्यालयाची PDF फाईल निवडा (साधी किंवा Scan केलेली दोन्ही चालतील):</label>
         <label class="mobile-file-btn" for="pdf-upload">
             📂 येथे क्लिक करून PDF फाईल निवडा (Select PDF)
             <input type="file" id="pdf-upload" class="hidden-file-input" accept="application/pdf" onchange="handlePdfSelection()">
         </label>
         <div id="selected-file-badge"></div>
+        <div class="ocr-progress-wrap" id="ocr-progress-wrap">
+            <div class="ocr-progress-bar" id="ocr-progress-bar"></div>
+        </div>
         <div id="extract-msg"></div>
     </div>
 
     <div class="form-group">
         <label>२. विषय (ऐच्छिक / Optional — रिकामा ठेवल्यास पत्रावर विषय छापला जाणार नाही):</label>
-        <textarea id="subject-text" rows="2" placeholder="पत्रातील विषय आपोआप येथे येईल (गरज नसल्यास रिकामा ठेवा किंवा पुसून टाका)..."></textarea>
+        <textarea id="subject-text" rows="2" placeholder="पत्रातील विषय (साध्या किंवा Scan केलेल्या PDF मधून) आपोआप येथे येईल..."></textarea>
     </div>
 
     <div class="row">
         <div class="form-group">
-            <label>३. तात्काळता (शेरा):</label>
+            <label>३. तात्काळता (शेरा): <span class="auto-badge" id="urgency-auto-badge">प्रतीनुसार आपोआप</span></label>
             <input type="text" id="urgency" value="मह्त्वाचे / अतितात्काळ">
         </div>
         <div class="form-group">
@@ -369,45 +441,30 @@
     </div>
 
     <div class="form-group">
-        <label>६. प्रत कोणास पाठवायची? (खालील यादीतून निवडा):</label>
-        <div class="checkbox-group" id="office-checkbox-list">
-            <div class="group-title">एकत्रित मंडळ व विभाग</div>
-            <label><input type="checkbox" class="office-chk" value="प्रत:- अधिक्षक अभियंता, म.जी.प्रा. मंडळ नाशिक/अहिल्यानगर/जळगाव यांना माहीती व पुढील कार्यवाही करीता" checked onchange="updateCopies()"> अधिक्षक अभियंता, म.जी.प्रा. मंडळ नाशिक/अहिल्यानगर/जळगाव</label>
-            <label><input type="checkbox" class="office-chk" value="प्रत:- कार्यकारी अभियंता, मजीप्रा विभाग नाशिक/ज.व्य. नाशिक/अहिल्यानगर/संगमनेर/जळगाव यांना माहीती व पुढील कार्यवाही करीता" checked onchange="updateCopies()"> कार्यकारी अभियंता, मजीप्रा विभाग नाशिक/ज.व्य. नाशिक/अहिल्यानगर/संगमनेर/जळगाव</label>
-
-            <div class="group-title">स्वतंत्र मंडळ कार्यालये (SE)</div>
-            <label><input type="checkbox" class="office-chk" value="प्रत:- अधिक्षक अभियंता, म.जी.प्रा. मंडळ, नाशिक यांना माहीती व पुढील कार्यवाही करीता" onchange="updateCopies()"> अधिक्षक अभियंता, म.जी.प्रा. मंडळ, नाशिक</label>
-            <label><input type="checkbox" class="office-chk" value="प्रत:- अधिक्षक अभियंता, म.जी.प्रा. मंडळ, अहिल्यानगर यांना माहीती व पुढील कार्यवाही करीता" onchange="updateCopies()"> अधिक्षक अभियंता, म.जी.प्रा. मंडळ, अहिल्यानगर</label>
-            <label><input type="checkbox" class="office-chk" value="प्रत:- अधिक्षक अभियंता, म.जी.प्रा. मंडळ, जळगाव यांना माहीती व पुढील कार्यवाही करीता" onchange="updateCopies()"> अधिक्षक अभियंता, म.जी.प्रा. मंडळ, जळगाव</label>
-
-            <div class="group-title">स्वतंत्र कार्यकारी अभियंता कार्यालये (EE)</div>
-            <label><input type="checkbox" class="office-chk" value="प्रत:- कार्यकारी अभियंता, म.जी.प्रा. विभाग, नाशिक यांना माहीती व पुढील कार्यवाही करीता" onchange="updateCopies()"> कार्यकारी अभियंता, म.जी.प्रा. विभाग, नाशिक</label>
-            <label><input type="checkbox" class="office-chk" value="प्रत:- कार्यकारी अभियंता, म.जी.प्रा. जलव्यवस्थापन विभाग, नाशिक यांना माहीती व पुढील कार्यवाही करीता" onchange="updateCopies()"> कार्यकारी अभियंता, म.जी.प्रा. जलव्यवस्थापन विभाग, नाशिक</label>
-            <label><input type="checkbox" class="office-chk" value="प्रत:- कार्यकारी अभियंता, म.जी.प्रा. विभाग, अहिल्यानगर यांना माहीती व पुढील कार्यवाही करीता" onchange="updateCopies()"> कार्यकारी अभियंता, म.जी.प्रा. विभाग, अहिल्यानगर</label>
-            <label><input type="checkbox" class="office-chk" value="प्रत:- कार्यकारी अभियंता, म.जी.प्रा. विभाग, संगमनेर यांना माहीती व पुढील कार्यवाही करीता" onchange="updateCopies()"> कार्यकारी अभियंता, म.जी.प्रा. विभाग, संगमनेर</label>
-            <label><input type="checkbox" class="office-chk" value="प्रत:- कार्यकारी अभियंता, म.जी.प्रा. विभाग, जळगाव यांना माहीती व पुढील कार्यवाही करीता" onchange="updateCopies()"> कार्यकारी अभियंता, म.जी.प्रा. विभाग, जळगाव</label>
-            <label><input type="checkbox" class="office-chk" value="प्रत:- कार्यकारी अभियंता, म.जी.प्रा. विभाग, धुळे / नंदुरबार यांना माहीती व पुढील कार्यवाही करीता" onchange="updateCopies()"> कार्यकारी अभियंता, म.जी.प्रा. विभाग, धुळे / नंदुरबार</label>
-            <label><input type="checkbox" class="office-chk" value="प्रत:- कार्यकारी अभियंता, म.जी.प्रा. यांत्रिकी विभाग, नाशिक यांना माहीती व पुढील कार्यवाही करीता" onchange="updateCopies()"> कार्यकारी अभियंता, म.जी.प्रा. यांत्रिकी विभाग, नाशिक</label>
-
-            <div class="group-title">इतर / प्रादेशिक शाखा</div>
-            <label><input type="checkbox" class="office-chk" value="प्रत:- वरिष्ठ भूवैज्ञानिक, भूजल सर्वेक्षण आणि विकास यंत्रणा, नाशिक यांना माहीती व पुढील कार्यवाही करीता" onchange="updateCopies()"> वरिष्ठ भूवैज्ञानिक, भूजल सर्वेक्षण (GSDA), नाशिक</label>
-            <label><input type="checkbox" class="office-chk" value="प्रत:- उप अभियंता (तांशा-१ / तांशा-२ / तांशा-३), म.जी.प्रा. प्रादेशिक विभाग, नाशिक यांना माहीती व पुढील कार्यवाही करीता" onchange="updateCopies()"> उप अभियंता (तांशा-१ / २ / ३), प्रादेशिक विभाग, नाशिक</label>
-            <label><input type="checkbox" class="office-chk" value="प्रत:- लेखाधिकारी / सहायक लेखाधिकारी, म.जी.प्रा. प्रादेशिक विभाग, नाशिक यांना माहीतीस्तव" onchange="updateCopies()"> लेखाधिकारी / सहायक लेखाधिकारी, प्रादेशिक विभाग, नाशिक</label>
+        <div class="list-header-bar">
+            <label style="margin-bottom:0;">६. प्रत कोणास पाठवायची? (निवडलेल्या कार्यालयांनुसार शेरा व आदेश आपोआप बदलतील):</label>
+            <button type="button" class="reset-list-btn" onclick="resetOfficeList()">↺ मूळ यादी परत आणा</button>
         </div>
+        <div class="checkbox-group" id="office-checkbox-list"></div>
 
         <div class="add-custom-row">
             <input type="text" id="new-office-input" placeholder="नवीन कार्यालय / अधिकारी नाव कायमस्वरूपी यादीत जोडण्यासाठी येथे लिहा...">
             <button type="button" class="main-btn small-btn" onclick="addNewOffice()">+ यादीत जोडा</button>
         </div>
 
-        <textarea id="copies-text" rows="4" style="margin-top:8px;">माहिती व पुढील कार्यवाही करीता,
-प्रत:- अधिक्षक अभियंता, म.जी.प्रा. मंडळ नाशिक/अहिल्यानगर/जळगाव यांना माहीती व पुढील कार्यवाही करीता
-प्रत:- कार्यकारी अभियंता, मजीप्रा विभाग नाशिक/ज.व्य. नाशिक/अहिल्यानगर/संगमनेर / जळगाव यांना माहीती व पुढील कार्यवाही करीता</textarea>
+        <textarea id="copies-text" rows="4" style="margin-top:8px;"></textarea>
     </div>
 
     <div class="form-group">
-        <label>७. आदेश / शेरा मजकूर:</label>
-        <textarea id="body-text" rows="3">उपरोक्त प्रमाणे आपले स्तरावरुन कार्यवाही करुन मुद्दे पुर्तता करुन मुद्दे पुर्तता अहवालासह प्रस्ताव तात्काळ या कार्यालयास सादर करण्यात यावा.</textarea>
+        <label>७. आदेश / शेरा मजकूर: <span class="auto-badge" id="body-auto-badge">प्रतीनुसार आपोआप आदेशित</span></label>
+        <select id="body-template-select" onchange="applyManualTemplate()" style="margin-bottom:6px; font-size:14px;">
+            <option value="auto" selected>⚡ निवडलेल्या प्रतीनुसार आपोआप (Auto-Select by Offices)</option>
+            <option value="action">कार्यवाही व अहवालासाठी (एक/अनेक कार्यालये)</option>
+            <option value="info">केवळ माहितीस्तव (For Information Only)</option>
+            <option value="tara">तारांकित प्रश्न / विधानसभा तात्काळ अहवाल</option>
+            <option value="accounts">लेखा / आर्थिक बाबी व निधी कार्यवाहीसाठी</option>
+        </select>
+        <textarea id="body-text" rows="3"></textarea>
     </div>
 
     <div class="row">
@@ -519,6 +576,24 @@
     let generatedFileName = "Endorsed_Letter.pdf";
     let savedSignatureDataUrl = "";
 
+    const DEFAULT_OFFICES = [
+        { id: "def_1", group: "एकत्रित मंडळ व विभाग", label: "अधिक्षक अभियंता, म.जी.प्रा. मंडळ नाशिक/अहिल्यानगर/जळगाव", value: "प्रत:- अधिक्षक अभियंता, म.जी.प्रा. मंडळ नाशिक/अहिल्यानगर/जळगाव यांना माहीती व पुढील कार्यवाही करीता", checked: true },
+        { id: "def_2", group: "एकत्रित मंडळ व विभाग", label: "कार्यकारी अभियंता, मजीप्रा विभाग नाशिक/ज.व्य. नाशिक/अहिल्यानगर/संगमनेर/जळगाव", value: "प्रत:- कार्यकारी अभियंता, मजीप्रा विभाग नाशिक/ज.व्य. नाशिक/अहिल्यानगर/संगमनेर / जळगाव यांना माहीती व पुढील कार्यवाही करीता", checked: true },
+        { id: "def_3", group: "स्वतंत्र मंडळ कार्यालये (SE)", label: "अधिक्षक अभियंता, म.जी.प्रा. मंडळ, नाशिक", value: "प्रत:- अधिक्षक अभियंता, म.जी.प्रा. मंडळ, नाशिक यांना माहीती व पुढील कार्यवाही करीता", checked: false },
+        { id: "def_4", group: "स्वतंत्र मंडळ कार्यालये (SE)", label: "अधिक्षक अभियंता, म.जी.प्रा. मंडळ, अहिल्यानगर", value: "प्रत:- अधिक्षक अभियंता, म.जी.प्रा. मंडळ, अहिल्यानगर यांना माहीती व पुढील कार्यवाही करीता", checked: false },
+        { id: "def_5", group: "स्वतंत्र मंडळ कार्यालये (SE)", label: "अधिक्षक अभियंता, म.जी.प्रा. मंडळ, जळगाव", value: "प्रत:- अधिक्षक अभियंता, म.जी.प्रा. मंडळ, जळगाव यांना माहीती व पुढील कार्यवाही करीता", checked: false },
+        { id: "def_6", group: "स्वतंत्र कार्यकारी अभियंता कार्यालये (EE)", label: "कार्यकारी अभियंता, म.जी.प्रा. विभाग, नाशिक", value: "प्रत:- कार्यकारी अभियंता, म.जी.प्रा. विभाग, नाशिक यांना माहीती व पुढील कार्यवाही करीता", checked: false },
+        { id: "def_7", group: "स्वतंत्र कार्यकारी अभियंता कार्यालये (EE)", label: "कार्यकारी अभियंता, म.जी.प्रा. जलव्यवस्थापन विभाग, नाशिक", value: "प्रत:- कार्यकारी अभियंता, म.जी.प्रा. जलव्यवस्थापन विभाग, नाशिक यांना माहीती व पुढील कार्यवाही करीता", checked: false },
+        { id: "def_8", group: "स्वतंत्र कार्यकारी अभियंता कार्यालये (EE)", label: "कार्यकारी अभियंता, म.जी.प्रा. विभाग, अहिल्यानगर", value: "प्रत:- कार्यकारी अभियंता, म.जी.प्रा. विभाग, अहिल्यानगर यांना माहीती व पुढील कार्यवाही करीता", checked: false },
+        { id: "def_9", group: "स्वतंत्र कार्यकारी अभियंता कार्यालये (EE)", label: "कार्यकारी अभियंता, म.जी.प्रा. विभाग, संगमनेर", value: "प्रत:- कार्यकारी अभियंता, म.जी.प्रा. विभाग, संगमनेर यांना माहीती व पुढील कार्यवाही करीता", checked: false },
+        { id: "def_10", group: "स्वतंत्र कार्यकारी अभियंता कार्यालये (EE)", label: "कार्यकारी अभियंता, म.जी.प्रा. विभाग, जळगाव", value: "प्रत:- कार्यकारी अभियंता, म.जी.प्रा. विभाग, जळगाव यांना माहीती व पुढील कार्यवाही करीता", checked: false },
+        { id: "def_11", group: "स्वतंत्र कार्यकारी अभियंता कार्यालये (EE)", label: "कार्यकारी अभियंता, म.जी.प्रा. विभाग, धुळे / नंदुरबार", value: "प्रत:- कार्यकारी अभियंता, म.जी.प्रा. विभाग, धुळे / नंदुरबार यांना माहीती व पुढील कार्यवाही करीता", checked: false },
+        { id: "def_12", group: "स्वतंत्र कार्यकारी अभियंता कार्यालये (EE)", label: "कार्यकारी अभियंता, म.जी.प्रा. यांत्रिकी विभाग, नाशिक", value: "प्रत:- कार्यकारी अभियंता, म.जी.प्रा. यांत्रिकी विभाग, नाशिक यांना माहीती व पुढील कार्यवाही करीता", checked: false },
+        { id: "def_13", group: "इतर / प्रादेशिक शाखा", label: "वरिष्ठ भूवैज्ञानिक, भूजल सर्वेक्षण (GSDA), नाशिक", value: "प्रत:- वरिष्ठ भूवैज्ञानिक, भूजल सर्वेक्षण आणि विकास यंत्रणा, नाशिक यांना माहीती व पुढील कार्यवाही करीता", checked: false },
+        { id: "def_14", group: "इतर / प्रादेशिक शाखा", label: "उप अभियंता (तांशा-१ / २ / ३), प्रादेशिक विभाग, नाशिक", value: "प्रत:- उप अभियंता (तांशा-१ / तांशा-२ / तांशा-३), म.जी.प्रा. प्रादेशिक विभाग, नाशिक यांना माहीती व पुढील कार्यवाही करीता", checked: false },
+        { id: "def_15", group: "इतर / प्रादेशिक शाखा", label: "लेखाधिकारी / सहायक लेखाधिकारी, प्रादेशिक विभाग, नाशिक", value: "प्रत:- लेखाधिकारी / सहायक लेखाधिकारी, म.जी.प्रा. प्रादेशिक विभाग, नाशिक यांना माहीतीस्तव", checked: false }
+    ];
+
     const today = new Date();
     const dd = String(today.getDate()).padStart(2, '0');
     const mm = String(today.getMonth() + 1).padStart(2, '0');
@@ -526,10 +601,7 @@
     document.getElementById('date-input').value = dd + '.' + mm + '.' + yyyy;
 
     window.onload = function() {
-        const savedOffices = JSON.parse(localStorage.getItem('mjp_custom_offices') || '[]');
-        savedOffices.forEach(officeName => {
-            appendOfficeCheckbox(officeName, false);
-        });
+        renderOfficeList();
 
         const storedSig = localStorage.getItem('mjp_saved_signature');
         if (storedSig) {
@@ -537,6 +609,214 @@
             showSignaturePreview(storedSig);
         }
     };
+
+    function getOfficesData() {
+        const stored = localStorage.getItem('mjp_offices_v2');
+        if (stored) {
+            try {
+                return JSON.parse(stored);
+            } catch (e) {
+                return JSON.parse(JSON.stringify(DEFAULT_OFFICES));
+            }
+        }
+        return JSON.parse(JSON.stringify(DEFAULT_OFFICES));
+    }
+
+    function saveOfficesData(list) {
+        localStorage.setItem('mjp_offices_v2', JSON.stringify(list));
+    }
+
+    function renderOfficeList() {
+        const listDiv = document.getElementById('office-checkbox-list');
+        listDiv.innerHTML = "";
+        const offices = getOfficesData();
+        let currentGroup = "";
+
+        if (offices.length === 0) {
+            listDiv.innerHTML = "<div style='color:#64748b; font-size:13px; text-align:center; padding:10px;'>यादी रिकामी आहे. खाली नवीन कार्यालय जोडा किंवा 'मूळ यादी परत आणा' वर क्लिक करा.</div>";
+            updateCopies();
+            return;
+        }
+
+        offices.forEach((item, index) => {
+            if (item.group !== currentGroup) {
+                currentGroup = item.group;
+                const titleDiv = document.createElement('div');
+                titleDiv.className = 'group-title';
+                titleDiv.innerText = currentGroup;
+                listDiv.appendChild(titleDiv);
+            }
+
+            const row = document.createElement('div');
+            row.className = 'office-item-row';
+
+            const lbl = document.createElement('label');
+            const chk = document.createElement('input');
+            chk.type = 'checkbox';
+            chk.className = 'office-chk';
+            chk.value = item.value;
+            chk.checked = !!item.checked;
+            chk.onchange = function() {
+                const updated = getOfficesData();
+                if (updated[index]) {
+                    updated[index].checked = chk.checked;
+                    saveOfficesData(updated);
+                }
+                updateCopies();
+            };
+
+            lbl.appendChild(chk);
+            lbl.appendChild(document.createTextNode(" " + item.label));
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'remove-office-btn';
+            delBtn.title = 'यादीतून काढा (Remove)';
+            delBtn.innerText = '✕ काढा';
+            delBtn.onclick = function() {
+                removeOfficeAtIndex(index);
+            };
+
+            row.appendChild(lbl);
+            row.appendChild(delBtn);
+            listDiv.appendChild(row);
+        });
+
+        updateCopies();
+    }
+
+    function removeOfficeAtIndex(index) {
+        const offices = getOfficesData();
+        offices.splice(index, 1);
+        saveOfficesData(offices);
+        renderOfficeList();
+    }
+
+    function resetOfficeList() {
+        if (confirm("मूळ सर्व कार्यालयांची यादी पुन्हा परत आणायची का?")) {
+            localStorage.removeItem('mjp_offices_v2');
+            renderOfficeList();
+        }
+    }
+
+    function addNewOffice() {
+        const input = document.getElementById('new-office-input');
+        const val = input.value.trim();
+        if (!val) {
+            alert("कृपया आधी नवीन कार्यालयाचे किंवा अधिकाऱ्याचे नाव टाका!");
+            return;
+        }
+        const offices = getOfficesData();
+        const fullLine = val.startsWith("प्रत:-") ? val : ("प्रत:- " + val + " यांना माहीती व पुढील कार्यवाही करीता");
+        offices.push({
+            id: "cust_" + Date.now(),
+            group: "नवीन जोडलेली कार्यालये",
+            label: val,
+            value: fullLine,
+            checked: true
+        });
+        saveOfficesData(offices);
+        input.value = "";
+        renderOfficeList();
+    }
+
+    // निवडलेल्या प्रतीनुसार आपोआप 'शेरा' आणि 'आदेश' ठरवणारे स्मार्ट लॉजिक
+    function autoConfigureOrders(checkedCheckboxes) {
+        const templateMode = document.getElementById('body-template-select').value;
+        const urgencyInput = document.getElementById('urgency');
+        const bodyTextarea = document.getElementById('body-text');
+        const subjectVal = document.getElementById('subject-text').value;
+
+        const selectedTexts = Array.from(checkedCheckboxes).map(c => c.value);
+        const combinedText = selectedTexts.join(" ");
+        const count = selectedTexts.length;
+
+        // १. तात्काळता (शेरा) आपोआप ठरवणे
+        const isTarankit = /तारांकित|विधानसभा|विधानपरिषद|लक्षवेधी|अतारांकित|Starred|Assembly/i.test(subjectVal);
+        if (isTarankit) {
+            urgencyInput.value = "तारांकित प्रश्न / अतितात्काळ";
+        } else if (count === 0) {
+            urgencyInput.value = "मह्त्वाचे / तात्काळ";
+        } else if (count === 1 && combinedText.includes("माहीतीस्तव")) {
+            urgencyInput.value = "माहितीस्तव";
+        } else {
+            urgencyInput.value = "मह्त्वाचे / अतितात्काळ";
+        }
+
+        // २. आदेश मजकूर आपोआप ठरवणे (जर 'Auto' निवडलेले असेल तर)
+        if (templateMode !== 'auto') {
+            applyManualTemplate();
+            return;
+        }
+
+        if (count === 0) {
+            bodyTextarea.value = "उपरोक्त प्रमाणे आपल्या स्तरावरून तात्काळ आवश्यक ती कार्यवाही करण्यात यावी.";
+            return;
+        }
+
+        const allInfoOnly = selectedTexts.every(t => t.includes("माहीतीस्तव") && !t.includes("पुढील कार्यवाही"));
+        const hasAccounts = combinedText.includes("लेखाधिकारी");
+        const hasGSDA = combinedText.includes("भूवैज्ञानिक") || combinedText.includes("भूजल");
+        const hasSE = combinedText.includes("अधिक्षक अभियंता");
+        const hasEE = combinedText.includes("कार्यकारी अभियंता");
+        const hasSubDiv = combinedText.includes("उप अभियंता");
+
+        if (isTarankit) {
+            bodyTextarea.value = "उपरोक्त तारांकित प्रश्नाच्या अनुषंगाने आपल्या स्तरावरून तात्काळ आवश्यक ती कार्यवाही करून मुद्देनिहाय पूर्तता अहवाल आजच या कार्यालयास सादर करण्यात यावा.";
+        } else if (allInfoOnly) {
+            bodyTextarea.value = "उपरोक्त पत्राची प्रत आपल्या माहितीस्तव व आवश्यक त्या नोंदीसाठी अग्रेषित करण्यात येत आहे.";
+        } else if (hasAccounts && count === 1) {
+            bodyTextarea.value = "उपरोक्त पत्राच्या अनुषंगाने आपल्या स्तरावरून लेखाविषयक तपासणी करून आवश्यक ती कार्यवाही तत्काळ करण्यात यावी.";
+        } else if (hasGSDA && count === 1) {
+            bodyTextarea.value = "उपरोक्त पत्राच्या अनुषंगाने भूजल सर्वेक्षण विषयक आवश्यक ती तांत्रिक कार्यवाही करून अहवाल या कार्यालयास सादर करण्यात यावा.";
+        } else if (hasSubDiv && count === 1) {
+            bodyTextarea.value = "उपरोक्त प्रकरणी आपल्या शाखेकडून तात्काळ छाननी करून सविस्तर टिप्पणी व मुद्दे पूर्तता अहवालासह प्रस्ताव या कार्यालयास सादर करण्यात यावा.";
+        } else if (hasSE && hasEE) {
+            bodyTextarea.value = "उपरोक्त प्रमाणे आपले स्तरावरुन कार्यवाही करुन मुद्दे पुर्तता करुन मुद्दे पुर्तता अहवालासह प्रस्ताव तात्काळ या कार्यालयास सादर करण्यात यावा.";
+        } else if (hasSE && !hasEE) {
+            bodyTextarea.value = "उपरोक्त पत्राच्या अनुषंगाने आपल्या अधिनस्त विभागांकडून आवश्यक ती कार्यवाही करून एकत्रित मुद्दे पूर्तता अहवाल या कार्यालयास तात्काळ सादर करण्यात यावा.";
+        } else if (hasEE && !hasSE) {
+            bodyTextarea.value = "उपरोक्त पत्राच्या अनुषंगाने आपल्या विभागाच्या स्तरावरून तात्काळ आवश्यक ती कार्यवाही करून मुद्दे पूर्तता अहवालासह प्रस्ताव या कार्यालयास सादर करण्यात यावा.";
+        } else {
+            bodyTextarea.value = "उपरोक्त प्रमाणे आपले स्तरावरुन कार्यवाही करुन मुद्दे पुर्तता करुन मुद्दे पुर्तता अहवालासह प्रस्ताव तात्काळ या कार्यालयास सादर करण्यात यावा.";
+        }
+    }
+
+    function applyManualTemplate() {
+        const mode = document.getElementById('body-template-select').value;
+        const bodyTextarea = document.getElementById('body-text');
+        if (mode === 'auto') {
+            const checkboxes = document.querySelectorAll('.office-chk:checked');
+            autoConfigureOrders(checkboxes);
+        } else if (mode === 'action') {
+            bodyTextarea.value = "उपरोक्त प्रमाणे आपले स्तरावरुन कार्यवाही करुन मुद्दे पुर्तता करुन मुद्दे पुर्तता अहवालासह प्रस्ताव तात्काळ या कार्यालयास सादर करण्यात यावा.";
+        } else if (mode === 'info') {
+            bodyTextarea.value = "उपरोक्त पत्राची प्रत आपल्या माहितीस्तव व आवश्यक त्या पुढील कार्यवाहीसाठी अग्रेषित करण्यात येत आहे.";
+        } else if (mode === 'tara') {
+            bodyTextarea.value = "उपरोक्त तारांकित प्रश्नाच्या अनुषंगाने आपल्या स्तरावरून तात्काळ आवश्यक ती कार्यवाही करून मुद्देनिहाय पूर्तता अहवाल आजच या कार्यालयास सादर करण्यात यावा.";
+        } else if (mode === 'accounts') {
+            bodyTextarea.value = "उपरोक्त पत्राच्या अनुषंगाने आपल्या स्तरावरून लेखाविषयक तपासणी करून आवश्यक ती कार्यवाही तत्काळ करण्यात यावी.";
+        }
+    }
+
+    function updateCopies() {
+        const checkboxes = document.querySelectorAll('.office-chk:checked');
+        let lines = [];
+
+        if (checkboxes.length === 1 && checkboxes[0].value.includes("माहीतीस्तव") && !checkboxes[0].value.includes("पुढील कार्यवाही")) {
+            lines.push("माहितीस्तव अग्रेषित,");
+        } else {
+            lines.push("माहिती व पुढील कार्यवाही करीता,");
+        }
+
+        checkboxes.forEach(chk => {
+            lines.push(chk.value);
+        });
+        document.getElementById('copies-text').value = lines.join("\n");
+
+        // प्रती बदलताच शेरा आणि आदेश आपोआप अद्ययावत करणे
+        autoConfigureOrders(checkboxes);
+    }
 
     function toMarathiDigits(num) {
         const marathiDigits = ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'];
@@ -572,41 +852,6 @@
         document.getElementById('sig-preview-wrap').style.display = 'none';
     }
 
-    function addNewOffice() {
-        const input = document.getElementById('new-office-input');
-        const val = input.value.trim();
-        if (!val) {
-            alert("कृपया आधी नवीन कार्यालयाचे किंवा अधिकाऱ्याचे नाव टाका!");
-            return;
-        }
-        appendOfficeCheckbox(val, true);
-        
-        const savedOffices = JSON.parse(localStorage.getItem('mjp_custom_offices') || '[]');
-        if (!savedOffices.includes(val)) {
-            savedOffices.push(val);
-            localStorage.setItem('mjp_custom_offices', JSON.stringify(savedOffices));
-        }
-        input.value = "";
-        updateCopies();
-    }
-
-    function appendOfficeCheckbox(officeName, isChecked) {
-        const listDiv = document.getElementById('office-checkbox-list');
-        const label = document.createElement('label');
-        const fullLine = officeName.startsWith("प्रत:-") ? officeName : ("प्रत:- " + officeName + " यांना माहीती व पुढील कार्यवाही करीता");
-        label.innerHTML = `<input type="checkbox" class="office-chk" value="${fullLine}" ${isChecked ? 'checked' : ''} onchange="updateCopies()"> ${officeName}`;
-        listDiv.appendChild(label);
-    }
-
-    function updateCopies() {
-        const checkboxes = document.querySelectorAll('.office-chk:checked');
-        let lines = ["माहिती व पुढील कार्यवाही करीता,"];
-        checkboxes.forEach(chk => {
-            lines.push(chk.value);
-        });
-        document.getElementById('copies-text').value = lines.join("\n");
-    }
-
     function syncApprovalText() {
         document.getElementById('approval-text').value = document.getElementById('approval-select').value;
     }
@@ -619,11 +864,63 @@
         document.getElementById('screen-preview-section').style.display = 'none';
     }
 
+    function extractSubjectFromText(rawText) {
+        if (!rawText) return "";
+        const cleanText = rawText.replace(/\s+/g, ' ').trim();
+        const match = cleanText.match(/(?:विषय|विषय\s*[:\-–]|वियय|विषय\s*;|Subject|Sub\s*[:\-–])\s*(.*?)(?=संदर्भ|संदर्भ\s*[:\-–]|संदभ|Ref|महोदय|महोदया|उपरोक्त|शासन\s+निर्णय|मा\.|प्रति,|$)/i);
+        if (match && match[1] && match[1].trim().length > 3) {
+            let extracted = match[1].trim();
+            extracted = extracted.replace(/^[:\-–\.\;\s]+/, '').trim();
+            if (extracted.length > 320) {
+                extracted = extracted.substring(0, 320).trim();
+            }
+            return extracted;
+        }
+        return "";
+    }
+
+    async function runOcrOnPage(page, progressBar, extractMsg) {
+        const viewport = page.getViewport({ scale: 2.0 });
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+
+        await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+
+        const cropHeight = Math.floor(canvas.height * 0.68);
+        const cropCanvas = document.createElement('canvas');
+        cropCanvas.width = canvas.width;
+        cropCanvas.height = cropHeight;
+        const cropCtx = cropCanvas.getContext('2d');
+        cropCtx.drawImage(canvas, 0, 0, canvas.width, cropHeight, 0, 0, canvas.width, cropHeight);
+
+        if (typeof Tesseract === 'undefined') {
+            throw new Error("OCR लायब्ररी लोड झाली नाही.");
+        }
+
+        const worker = await Tesseract.createWorker(['mar', 'eng'], 1, {
+            logger: m => {
+                if (m.status === 'recognizing text' && m.progress) {
+                    const pct = Math.round(m.progress * 100);
+                    progressBar.style.width = pct + '%';
+                    extractMsg.innerText = `🔍 स्कॅन केलेले पत्र वाचत आहे (OCR)... ${toMarathiDigits(pct)}%`;
+                }
+            }
+        });
+
+        const { data: { text } } = await worker.recognize(cropCanvas);
+        await worker.terminate();
+        return text;
+    }
+
     async function handlePdfSelection() {
         const fileInput = document.getElementById('pdf-upload');
         const badge = document.getElementById('selected-file-badge');
         const extractMsg = document.getElementById('extract-msg');
         const subjectBox = document.getElementById('subject-text');
+        const progressWrap = document.getElementById('ocr-progress-wrap');
+        const progressBar = document.getElementById('ocr-progress-bar');
 
         if (!fileInput.files || fileInput.files.length === 0) return;
 
@@ -641,6 +938,8 @@
         extractMsg.style.color = "#0284c7";
         extractMsg.innerText = "फाईल तपासत आहे आणि 'विषय' शोधत आहे...";
         subjectBox.value = "";
+        progressWrap.style.display = 'none';
+        progressBar.style.width = '0%';
 
         try {
             if (typeof pdfjsLib === 'undefined') {
@@ -654,24 +953,38 @@
             const page = await pdf.getPage(1);
             const textContent = await page.getTextContent();
 
-            let fullText = textContent.items.map(item => item.str).join(' ');
-            fullText = fullText.replace(/\s+/g, ' ').trim();
+            let fullText = textContent.items.map(item => item.str).join(' ').trim();
+            let extractedSubject = extractSubjectFromText(fullText);
 
-            const match = fullText.match(/(?:विषय|विषय\s*[:\-–]|Subject|Sub\s*[:\-–])\s*(.*?)(?=संदर्भ|संदर्भ\s*[:\-–]|Ref|महोदय|महोदया|उपरोक्त|शासन|$)/i);
-
-            if (match && match[1] && match[1].trim().length > 3) {
-                let extracted = match[1].trim();
-                extracted = extracted.replace(/^[:\-–\.\s]+/, '').trim();
-                subjectBox.value = extracted;
+            if (extractedSubject) {
+                subjectBox.value = extractedSubject;
                 extractMsg.style.color = "#15803d";
                 extractMsg.innerText = `✔ मूळ फाईलमध्ये एकूण ${toMarathiDigits(totalPgs)} (${totalPgs}) पाने आहेत. पत्रातील विषय आपोआप घेतला गेला आहे!`;
+                autoConfigureOrders(document.querySelectorAll('.office-chk:checked'));
             } else {
-                extractMsg.style.color = "#475569";
-                extractMsg.innerText = `✔ मूळ फाईलमध्ये एकूण ${toMarathiDigits(totalPgs)} (${totalPgs}) पाने आहेत. (विषय ऐच्छिक आहे).`;
+                extractMsg.style.color = "#d97706";
+                extractMsg.innerText = "🔍 ही फाईल स्कॅन केलेली (Scanned PDF) दिसत आहे. मराठी OCR द्वारे विषय वाचत आहे (कृपया ५-१० सेकंद थांबा)...";
+                progressWrap.style.display = 'block';
+
+                const ocrText = await runOcrOnPage(page, progressBar, extractMsg);
+                progressWrap.style.display = 'none';
+
+                const ocrSubject = extractSubjectFromText(ocrText);
+                if (ocrSubject) {
+                    subjectBox.value = ocrSubject;
+                    extractMsg.style.color = "#15803d";
+                    extractMsg.innerText = `✔ स्कॅन केलेल्या पत्रातून (OCR) विषय आपोआप वाचून भरला आहे! (एकूण ${toMarathiDigits(totalPgs)} पाने)`;
+                    autoConfigureOrders(document.querySelectorAll('.office-chk:checked'));
+                } else {
+                    extractMsg.style.color = "#475569";
+                    extractMsg.innerText = `✔ एकूण ${toMarathiDigits(totalPgs)} (${totalPgs}) पाने आहेत. स्कॅन स्पष्ट नसल्याने विषय सापडला नाही — हवा असल्यास तुम्ही टाईप करू शकता.`;
+                }
             }
         } catch (err) {
             console.error(err);
-            extractMsg.innerText = "";
+            progressWrap.style.display = 'none';
+            extractMsg.style.color = "#475569";
+            extractMsg.innerText = "फाईल निवडली आहे. (विषय ऐच्छिक आहे).";
         }
     }
 
